@@ -1,4 +1,4 @@
-name: Construire NJOKA DAMES pour Windows
+name: Construire NJOKA-DAMES pour Windows
 
 on:
   workflow_dispatch:
@@ -156,7 +156,7 @@ jobs:
             --app-version 1.0.0 `
             --vendor "Mbida Mbida Camille" `
             --win-menu `
-            --win-menu-group "NJOKA DAMES" `
+            --win-menu-group "NJOKA-DAMES" `
             --win-shortcut `
             --win-per-user-install
 
@@ -270,9 +270,9 @@ jobs:
               ProcessorArchitecture="x64" />
 
             <Properties>
-              <DisplayName>NJOKA DAMES</DisplayName>
+              <DisplayName>NJOKA-DAMES</DisplayName>
               <PublisherDisplayName>Mbida Mbida Camille</PublisherDisplayName>
-              <Description>Jeu de dames internationales NJOKA DAMES.</Description>
+              <Description>Jeu de dames internationales NJOKA-DAMES.</Description>
               <Logo>Assets\StoreLogo.png</Logo>
             </Properties>
 
@@ -294,7 +294,7 @@ jobs:
                 EntryPoint="Windows.FullTrustApplication">
 
                 <uap:VisualElements
-                  DisplayName="NJOKA DAMES"
+                  DisplayName="NJOKA-DAMES"
                   Description="Jeu de dames internationales"
                   BackgroundColor="#14231E"
                   Square150x150Logo="Assets\Square150x150Logo.png"
