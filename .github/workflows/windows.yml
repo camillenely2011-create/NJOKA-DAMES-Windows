@@ -135,7 +135,7 @@ jobs:
             --icon assets/NJOKA_DAMES.ico `
             --main-jar NJOKA-DAMES-Windows.jar `
             --main-class com.mbida.njokadames.desktop.Main `
-            --app-version 1.0.0 `
+            --app-version 1.0.1 `
             --vendor "Mbida Mbida Camille"
 
           if ($LASTEXITCODE -ne 0) {
@@ -160,7 +160,7 @@ jobs:
             --icon assets/NJOKA_DAMES.ico `
             --main-jar NJOKA-DAMES-Windows.jar `
             --main-class com.mbida.njokadames.desktop.Main `
-            --app-version 1.0.0 `
+            --app-version 1.0.1 `
             --vendor "Mbida Mbida Camille" `
             --win-menu `
             --win-menu-group "NJOKA-DAMES" `
@@ -273,7 +273,7 @@ jobs:
             <Identity
               Name="MbidaMbidaCamille.NJOKA-DAMES"
               Publisher="CN=75FF66FB-1084-4E43-8A73-BE7C1A9CC9BB"
-              Version="1.0.0.0"
+              Version="1.0.1.0"
               ProcessorArchitecture="x64" />
 
             <Properties>
@@ -337,7 +337,7 @@ jobs:
 
           MakeAppx.exe pack `
             /d msix `
-            /p dist/NJOKA-DAMES-1.0.0-x64.msix `
+            /p dist/NJOKA-DAMES-1.0.1-x64.msix `
             /o
 
           if ($LASTEXITCODE -ne 0) {
@@ -348,7 +348,7 @@ jobs:
       - name: Publier les fichiers générés
         uses: actions/upload-artifact@v4
         with:
-          name: NJOKA-DAMES-Windows-1.0.0
+          name: NJOKA-DAMES-Windows-1.0.1
           path: |
             build/NJOKA-DAMES-Windows.jar
             dist/*.exe
