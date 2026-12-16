@@ -64,6 +64,11 @@ jobs:
             exit $LASTEXITCODE
           }
 
+          New-Item -ItemType Directory -Force build/classes/icons | Out-Null
+          Copy-Item `
+            assets/NJOKA_DAMES_logo_300x300.png `
+            build/classes/icons/
+
       - name: Compiler les tests
         shell: pwsh
         run: |
@@ -127,6 +132,7 @@ jobs:
             --input package-input `
             --dest portable `
             --name NJOKA-DAMES `
+            --icon assets/NJOKA_DAMES.ico `
             --main-jar NJOKA-DAMES-Windows.jar `
             --main-class com.mbida.njokadames.desktop.Main `
             --app-version 1.0.0 `
@@ -151,6 +157,7 @@ jobs:
             --input package-input `
             --dest dist `
             --name NJOKA-DAMES `
+            --icon assets/NJOKA_DAMES.ico `
             --main-jar NJOKA-DAMES-Windows.jar `
             --main-class com.mbida.njokadames.desktop.Main `
             --app-version 1.0.0 `
@@ -191,7 +198,7 @@ jobs:
         run: |
           Add-Type -AssemblyName System.Drawing
 
-          $source = "assets/NJOKA_Dames_favicon.png"
+          $source = "assets/NJOKA_DAMES_logo_300x300.png"
           if (-not (Test-Path $source)) {
             throw "Logo officiel introuvable : $source"
           }
@@ -343,6 +350,7 @@ jobs:
         with:
           name: NJOKA-DAMES-Windows-1.0.0
           path: |
+            build/NJOKA-DAMES-Windows.jar
             dist/*.exe
             dist/*.msix
             NJOKA-DAMES-Portable.zip

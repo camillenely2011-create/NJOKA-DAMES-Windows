@@ -59,6 +59,7 @@ public class PremiumButton extends JButton {
         addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
+                if (!isEnabled()) return;
                 targetProgress = 1f;
                 if (!animation.isRunning()) {
                     animation.start();
@@ -73,6 +74,19 @@ public class PremiumButton extends JButton {
                 }
             }
         });
+    }
+
+
+    @Override
+    public void setEnabled(boolean enabled) {
+        super.setEnabled(enabled);
+        setCursor(new Cursor(
+                enabled ? Cursor.HAND_CURSOR : Cursor.DEFAULT_CURSOR
+        ));
+        if (!enabled) {
+            targetProgress = 0f;
+        }
+        repaint();
     }
 
     private void animationStop() {
@@ -135,7 +149,10 @@ public class PremiumButton extends JButton {
             );
         }
 
-        if (pressed) {
+        if (!isEnabled()) {
+            start = blend(Theme.SURFACE, Theme.BACKGROUND, 0.20f);
+            end = blend(Theme.SURFACE_LIGHT, Theme.BACKGROUND, 0.20f);
+        } else if (pressed) {
             start = blend(start, Theme.BACKGROUND, 0.15f);
             end = blend(end, Theme.BACKGROUND, 0.15f);
         }
@@ -161,9 +178,9 @@ public class PremiumButton extends JButton {
         );
 
         // Bordure
-        g.setColor(primary
-                ? Theme.GOLD_LIGHT
-                : Theme.GOLD_DARK);
+        g.setColor(!isEnabled()
+                ? Theme.MUTED
+                : (primary ? Theme.GOLD_LIGHT : Theme.GOLD_DARK));
 
         g.setStroke(new BasicStroke(1f));
 
@@ -172,6 +189,16 @@ public class PremiumButton extends JButton {
                 Theme.CORNER_RADIUS,
                 Theme.CORNER_RADIUS
         );
+
+        if (isEnabled() && isFocusOwner()) {
+            g.setColor(Theme.GOLD_LIGHT);
+            g.setStroke(new BasicStroke(2f));
+            g.drawRoundRect(
+                    4, 4, Math.max(0, width - 9), Math.max(0, height - 13),
+                    Math.max(4, Theme.CORNER_RADIUS - 4),
+                    Math.max(4, Theme.CORNER_RADIUS - 4)
+            );
+        }
 
         g.dispose();
 

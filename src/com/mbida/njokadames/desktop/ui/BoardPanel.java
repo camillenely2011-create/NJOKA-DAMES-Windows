@@ -4,6 +4,7 @@ import com.mbida.njokadames.engine.GameEngine;
 import com.mbida.njokadames.engine.GameEngine.Move;
 
 import javax.swing.JPanel;
+import javax.swing.Timer;
 import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
@@ -25,11 +26,50 @@ public class BoardPanel extends JPanel {
     private List<Move> candidates = new ArrayList<>();
     private int pathIndex = 1;
     private boolean inputLocked;
+    private double pulsePhase;
+    private final Timer destinationAnimation;
+    private final Timer moveAnimation;
+
+    private int[][] animationBoard;
+    private List<Integer> animationPath = new ArrayList<>();
+    private List<Integer> animationCaptured = new ArrayList<>();
+    private int animationPiece;
+    private double animationProgress;
+    private Runnable animationCompletion;
 
     private final IntConsumer squareHandler;
 
     public BoardPanel(IntConsumer squareHandler) {
         this.squareHandler = squareHandler;
+
+        destinationAnimation = new Timer(40, event -> {
+            pulsePhase += 0.18;
+            if (pulsePhase >= Math.PI * 2) {
+                pulsePhase -= Math.PI * 2;
+            }
+            repaint();
+        });
+        destinationAnimation.setCoalesce(true);
+
+        moveAnimation = new Timer(16, event -> {
+            animationProgress += 0.035;
+
+            if (animationProgress >= 1.0) {
+                animationProgress = 1.0;
+                ((Timer) event.getSource()).stop();
+
+                Runnable completion = animationCompletion;
+                clearMoveAnimation();
+                repaint();
+
+                if (completion != null) {
+                    completion.run();
+                }
+            } else {
+                repaint();
+            }
+        });
+        moveAnimation.setCoalesce(true);
 
         setOpaque(false);
         setPreferredSize(new Dimension(620, 620));
@@ -84,6 +124,15 @@ public class BoardPanel extends JPanel {
         this.pathIndex = pathIndex;
         this.inputLocked = inputLocked;
 
+        if (!moveAnimation.isRunning()
+                && !this.candidates.isEmpty() && !this.inputLocked) {
+            if (!destinationAnimation.isRunning()) {
+                destinationAnimation.start();
+            }
+        } else {
+            destinationAnimation.stop();
+        }
+
         repaint();
     }
 
@@ -117,6 +166,11 @@ public class BoardPanel extends JPanel {
 
         drawShadow(g, x, y, size);
 
+        // Une seule copie du plateau par rafraîchissement graphique.
+        final int[][] displayBoard = animationBoard != null
+                ? animationBoard
+                : (game != null ? game.getBoard() : null);
+
         g.setColor(Theme.BOARD_LIGHT);
         g.fillRoundRect(x, y, size, size, 14, 14);
 
@@ -149,7 +203,11 @@ public class BoardPanel extends JPanel {
                 }
 
                 if (isDestination(square)) {
-                    int diameter = Math.max(8, cell / 4);
+                    int baseDiameter = Math.max(8, cell / 4);
+                    double pulse = 0.82 + 0.28
+                            * (0.5 + 0.5 * Math.sin(pulsePhase));
+                    int diameter = Math.max(8,
+                            (int) Math.round(baseDiameter * pulse));
 
                     g.setColor(Theme.TARGET);
                     g.fillOval(
@@ -169,18 +227,186 @@ public class BoardPanel extends JPanel {
                     );
                 }
 
-                if (game != null) {
-                    int piece = game.getPiece(row, col);
+                if (displayBoard != null) {
+                    int piece = displayBoard[row][col];
+                    int boardSquare = row * GameEngine.SIZE + col;
 
-                    if (piece != GameEngine.EMPTY) {
-                        drawPiece(g, px, py, cell, piece);
+                    boolean movingSource = animationBoard != null
+                            && !animationPath.isEmpty()
+                            && boardSquare == animationPath.get(0);
+
+                    if (piece != GameEngine.EMPTY && !movingSource) {
+                        if (animationBoard != null
+                                && animationCaptured.contains(boardSquare)) {
+                            Graphics2D fading = (Graphics2D) g.create();
+                            fading.setComposite(
+                                    java.awt.AlphaComposite.getInstance(
+                                            java.awt.AlphaComposite.SRC_OVER,
+                                            (float) (1.0 - animationProgress)
+                                    )
+                            );
+                            drawPiece(fading, px, py, cell, piece);
+                            fading.dispose();
+                        } else {
+                            drawPiece(g, px, py, cell, piece);
+                        }
                     }
                 }
             }
         }
 
+        if (animationBoard != null && animationPath.size() >= 2) {
+            drawMovingPiece(g, x, y, cell);
+        }
+
         drawBorder(g, x, y, size);
         g.dispose();
+    }
+
+    private void drawMovingPiece(
+            Graphics2D g,
+            int boardX,
+            int boardY,
+            int cell) {
+
+        int segments = animationPath.size() - 1;
+        double position = animationProgress * segments;
+
+        int segment = Math.min(
+                segments - 1,
+                (int) position
+        );
+
+        double fraction = position - segment;
+
+        int from = animationPath.get(segment);
+        int to = animationPath.get(segment + 1);
+
+        double fromRow = from / GameEngine.SIZE;
+        double fromCol = from % GameEngine.SIZE;
+        double toRow = to / GameEngine.SIZE;
+        double toCol = to % GameEngine.SIZE;
+
+        int px = boardX + (int) Math.round(
+                (fromCol + (toCol - fromCol) * fraction) * cell
+        );
+
+        int py = boardY + (int) Math.round(
+                (fromRow + (toRow - fromRow) * fraction) * cell
+        );
+
+        int piece = animationPiece;
+        int destinationRow = animationPath.get(
+                animationPath.size() - 1
+        ) / GameEngine.SIZE;
+
+        if (piece == GameEngine.WHITE && destinationRow == 0) {
+            piece = 2;
+        } else if (piece == GameEngine.BLACK
+                && destinationRow == GameEngine.SIZE - 1) {
+            piece = -2;
+        }
+
+        drawPiece(g, px, py, cell, piece);
+    }
+
+    private boolean isValidAnimation(int[][] board, Move move) {
+        if (board == null || board.length != GameEngine.SIZE
+                || move == null || move.getPath() == null
+                || move.getPath().size() < 2
+                || move.getCaptured() == null) {
+            return false;
+        }
+
+        for (int[] row : board) {
+            if (row == null || row.length != GameEngine.SIZE) {
+                return false;
+            }
+
+            for (int piece : row) {
+                if (piece < -2 || piece > 2) {
+                    return false;
+                }
+            }
+        }
+
+        for (int square : move.getPath()) {
+            if (square < 0 || square >= GameEngine.SIZE * GameEngine.SIZE
+                    || !GameEngine.isPlayable(
+                            square / GameEngine.SIZE,
+                            square % GameEngine.SIZE)) {
+                return false;
+            }
+        }
+
+        for (int square : move.getCaptured()) {
+            if (square < 0 || square >= GameEngine.SIZE * GameEngine.SIZE
+                    || !GameEngine.isPlayable(
+                            square / GameEngine.SIZE,
+                            square % GameEngine.SIZE)) {
+                return false;
+            }
+        }
+
+        int from = move.getPath().get(0);
+        int piece = board[from / GameEngine.SIZE][from % GameEngine.SIZE];
+
+        return piece != GameEngine.EMPTY;
+    }
+
+    public void animateMove(
+            int[][] initialBoard,
+            Move move,
+            Runnable completion) {
+
+        if (!isValidAnimation(initialBoard, move)) {
+            if (completion != null) {
+                completion.run();
+            }
+            return;
+        }
+
+        cancelMoveAnimation();
+
+        animationBoard = new int[GameEngine.SIZE][GameEngine.SIZE];
+
+        for (int row = 0; row < GameEngine.SIZE; row++) {
+            System.arraycopy(
+                    initialBoard[row], 0,
+                    animationBoard[row], 0,
+                    GameEngine.SIZE
+            );
+        }
+
+        animationPath = new ArrayList<>(move.getPath());
+        animationCaptured = new ArrayList<>(move.getCaptured());
+
+        int from = animationPath.get(0);
+        animationPiece = animationBoard[
+                from / GameEngine.SIZE
+        ][from % GameEngine.SIZE];
+
+        animationProgress = 0.0;
+        animationCompletion = completion;
+
+        destinationAnimation.stop();
+        moveAnimation.start();
+        repaint();
+    }
+
+    public void cancelMoveAnimation() {
+        moveAnimation.stop();
+        clearMoveAnimation();
+        repaint();
+    }
+
+    private void clearMoveAnimation() {
+        animationBoard = null;
+        animationPath.clear();
+        animationCaptured.clear();
+        animationPiece = 0;
+        animationProgress = 0.0;
+        animationCompletion = null;
     }
 
     private void drawShadow(Graphics2D g, int x, int y, int size) {
